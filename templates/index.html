@@ -1,0 +1,160 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Skill Linker | P2P Economy</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r134/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/vanta@latest/dist/vanta.net.min.js"></script>
+    <style>
+        .glass {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .glass:hover {
+            transform: translateY(-5px);
+            box-shadow: 0 0 20px rgba(59, 130, 246, 0.4);
+        }
+    </style>
+</head>
+<body id="vanta-canvas" class="min-h-screen text-white font-sans">
+
+    <nav class="p-6 flex justify-between items-center relative z-10">
+        <h1 class="text-3xl font-black tracking-tighter text-blue-500">SKILL LINKER</h1>
+        <button onclick="openChat()" class="bg-blue-600 px-6 py-2 rounded-full font-bold hover:bg-blue-500 transition">AI Career Coach</button>
+    </nav>
+
+    <main class="relative z-10 container mx-auto px-6 py-10">
+        <div class="text-center mb-16">
+            <h2 class="text-6xl font-bold mb-4">Connect. Swap. Master.</h2>
+            <p class="text-gray-400 text-xl">The decentralized skill-mesh for the next generation of engineers.</p>
+        </div>
+
+        <div id="user-grid" class="grid grid-cols-1 md:grid-cols-3 gap-8">
+            </div>
+    </main>
+
+    <div id="ai-modal" class="fixed inset-0 bg-black/80 hidden items-center justify-center z-50">
+        <div class="glass p-8 rounded-3xl w-full max-w-md mx-4">
+            <h3 class="text-2xl font-bold mb-4 text-blue-400">AI Career Coach</h3>
+            <input id="ai-input" type="text" placeholder="What is your career goal?" class="w-full bg-white/10 border border-white/20 p-4 rounded-xl mb-4 focus:outline-none focus:border-blue-500">
+            <button onclick="getAIAdvice()" class="w-full bg-blue-600 p-4 rounded-xl font-bold">Ask Gemini</button>
+            <p id="ai-output" class="mt-6 text-gray-300 text-sm leading-relaxed"></p>
+            <button onclick="closeChat()" class="mt-4 text-gray-500 w-full text-center">Close</button>
+        </div>
+    </div>
+
+    <script>
+            // 1. Initialize Vanta Background
+    VANTA.NET({
+        el: "#vanta-canvas",
+        mouseControls: true,
+        touchControls: true,
+        gyroControls: false,
+        color: 0x3b82f6,
+        backgroundColor: 0x0a0a0a,
+        points: 10.0,
+        maxDistance: 20.0,
+        spacing: 15.0
+    });
+
+    // 2. Fetch Users and Render Full Cards
+    async function fetchUsers() {
+        try {
+            const res = await fetch('/api/users');
+            const users = await res.json();
+            const grid = document.getElementById('user-grid');
+            
+            // Clear the grid before adding cards
+            grid.innerHTML = '';
+
+            grid.innerHTML = users.map(u => `
+                <div class="glass p-6 rounded-3xl flex flex-col justify-between h-full">
+                    <div>
+                        <div class="flex items-center gap-4 mb-4">
+                            <div class="w-12 h-12 bg-blue-600 rounded-full flex items-center justify-center font-bold text-xl">
+                                ${u.name[0]}
+                            </div>
+                            <div>
+                                <h4 class="text-xl font-bold">${u.name}</h4>
+                                <span class="text-xs text-blue-400 font-semibold uppercase tracking-widest">${u.year}</span>
+                            </div>
+                        </div>
+
+                        <div class="space-y-3 mb-6">
+                            <div>
+                                <p class="text-[10px] uppercase text-gray-500 font-bold tracking-tighter">Offers</p>
+                                <p class="text-sm text-green-400 font-medium">${u.teach}</p>
+                            </div>
+                            <div>
+                                <p class="text-[10px] uppercase text-gray-500 font-bold tracking-tighter">Wants</p>
+                                <p class="text-sm text-blue-400 font-medium">${u.learn}</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <button onclick="sendSwapRequest(${u.id})" 
+                        class="w-full py-3 bg-white/5 border border-blue-500/30 rounded-xl hover:bg-blue-600 hover:border-blue-600 transition-all duration-300 font-bold text-sm">
+                        Request Swap
+                    </button>
+                </div>
+            `).join('');
+        } catch (error) {
+            console.error("Error loading users:", error);
+        }
+    }
+
+    // 3. Handle Swap Request
+    async function sendSwapRequest(userId) {
+        try {
+            const res = await fetch('/api/swap-request', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ user_id: userId })
+            });
+            const data = await res.json();
+            if (data.status === "success") {
+                alert("🚀 Request sent! Check your terminal to see the incoming connection.");
+            }
+        } catch (error) {
+            alert("Failed to send request. Is the Flask server running?");
+        }
+    }
+
+    // 4. AI Coach Logic
+    function openChat() { 
+        document.getElementById('ai-modal').classList.remove('hidden'); 
+        document.getElementById('ai-modal').classList.add('flex'); 
+    }
+    function closeChat() { 
+        document.getElementById('ai-modal').classList.add('hidden'); 
+    }
+
+    async function getAIAdvice() {
+        const goal = document.getElementById('ai-input').value;
+        const output = document.getElementById('ai-output');
+        if(!goal) return alert("Please enter a goal!");
+        
+        output.innerText = "Analyzing your path...";
+        
+        try {
+            const res = await fetch('/api/ai-advice', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ goal })
+            });
+            const data = await res.json();
+            output.innerText = data.advice;
+        } catch (error) {
+            output.innerText = "Coach is offline. Check your Gemini API Key!";
+        }
+    }
+
+    // Initialize on load
+    window.onload = fetchUsers;
+    </script>
+</body>
+</html>

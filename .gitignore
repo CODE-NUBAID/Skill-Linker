@@ -1,0 +1,16 @@
+# Environment
+env/
+.venv/
+venv/
+
+# Database
+instance/
+*.db
+*.sqlite3
+
+# Secrets
+.env
+
+# Python Cache
+__pycache__/
+*.py[cod]
